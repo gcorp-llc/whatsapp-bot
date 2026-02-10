@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+
+{% block title %}داشبورد - سیستم مدیریت واتساپ{% endblock %}
+
+{% block content %}
+<div class="flex justify-between items-center mb-6">
+    <h2 class="text-2xl font-bold">وضعیت کلی</h2>
+    <div class="flex gap-4">
+        <a href="{% url 'start_campaign' %}" id="start-btn" class="bg-green-600 text-white px-6 py-2 rounded shadow hover:bg-green-700 transition">شروع کمپین</a>
+        <a href="{% url 'stop_campaign' %}" id="stop-btn" class="bg-red-600 text-white px-6 py-2 rounded shadow hover:bg-red-700 transition hidden">توقف کمپین</a>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+    <div class="bg-white p-6 rounded-lg shadow-md border-r-4 border-indigo-500">
+        <h3 class="text-gray-500 text-sm font-medium">کل مخاطبین</h3>
+        <p id="stat-total" class="text-3xl font-bold">{{ total_contacts }}</p>
+    </div>
+    <div class="bg-white p-6 rounded-lg shadow-md border-r-4 border-green-500">
+        <h3 class="text-gray-500 text-sm font-medium">ارسال شده</h3>
+        <p id="stat-sent" class="text-3xl font-bold">{{ sent_contacts }}</p>
+    </div>
+    <div class="bg-white p-6 rounded-lg shadow-md border-r-4 border-red-500">
+        <h3 class="text-gray-500 text-sm font-medium">خطا</h3>
+        <p id="stat-failed" class="text-3xl font-bold">{{ failed_contacts }}</p>
+    </div>
+    <div class="bg-white p-6 rounded-lg shadow-md border-r-4 border-yellow-500">
+        <h3 class="text-gray-500 text-sm font-medium">در انتظار</h3>
+        <p id="stat-pending" class="text-3xl font-bold">{{ pending_contacts }}</p>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-8">
+    <div class="bg-white p-6 rounded-lg shadow-md">
+        <h2 class="text-xl font-bold mb-4">روند پیشرفت (۱۰ مورد اخیر)</h2>
+        <canvas id="progressChart" height="200"></canvas>
+    </div>
+
+    <div class="bg-white p-6 rounded-lg shadow-md">
+        <h2 class="text-xl font-bold mb-4">تنظیمات ضد بلاک فعلی</h2>
+        <div class="space-y-3 text-sm">
+            <div class="flex justify-between border-b pb-2">
+                <span>تاخیر بین پیام‌ها:</span>
+                <span class="font-bold">{{ settings.min_delay }} تا {{ settings.max_delay }} ثانیه</span>
+            </div>
+            <div class="flex justify-between border-b pb-2">
+                <span>استراحت بعد از هر دسته:</span>
+                <span class="font-bold">{{ settings.batch_size }} پیام</span>
+            </div>
+            <div class="flex justify-between border-b pb-2">
+                <span>ساعات کاری:</span>
+                <span class="font-bold">{{ settings.working_hours_start }}:00 تا {{ settings.working_hours_end }}:00</span>
+            </div>
+            <div class="flex justify-between">
+                <span>اکانت‌های متصل:</span>
+                <span class="font-bold">{{ connected_accounts }}</span>
+            </div>
+        </div>
+        <div class="mt-4">
+            <a href="/admin/core/settings/" class="text-indigo-600 hover:underline text-sm">تغییر تنظیمات در پنل ادمین</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const ctx = document.getElementById('progressChart').getContext('2d');
+    let chart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: [],
+            datasets: [{
+                label: 'ارسال‌های اخیر (۱: موفق، ۰: خطا)',
+                data: [],
+                backgroundColor: 'rgba(79, 70, 229, 0.5)',
+                borderColor: 'rgb(79, 70, 229)',
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    max: 1
+                }
+            }
+        }
+    });
+
+    function updateStats() {
+        fetch("{% url 'get_stats' %}")
+            .then(response => response.json())
+            .then(data => {
+                document.getElementById('stat-total').innerText = data.total;
+                document.getElementById('stat-sent').innerText = data.sent;
+                document.getElementById('stat-failed').innerText = data.failed;
+                document.getElementById('stat-pending').innerText = data.pending;
+
+                if (data.running) {
+                    document.getElementById('start-btn').classList.add('hidden');
+                    document.getElementById('stop-btn').classList.remove('hidden');
+                } else {
+                    document.getElementById('start-btn').classList.remove('hidden');
+                    document.getElementById('stop-btn').classList.add('hidden');
+                }
+
+                // Update chart
+                chart.data.labels = data.logs.map(l => l.time);
+                chart.data.datasets[0].data = data.logs.map(l => l.status === 'sent' ? 1 : 0);
+                chart.update();
+            });
+    }
+
+    setInterval(updateStats, 5000);
+    updateStats();
+</script>
+{% endblock %}

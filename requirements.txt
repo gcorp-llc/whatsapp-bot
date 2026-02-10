@@ -1,5 +1,11 @@
-selenium>=4.15.0
-pandas>=2.0.0
-openpyxl>=3.1.0
-webdriver-manager>=4.0.0
-pyperclip>=1.8.2
+django>=5.0
+django-tailwind
+pandas
+openpyxl
+selenium
+webdriver-manager
+pyperclip
+django-browser-reload
+requests
+pytailwindcss
+cookiecutter

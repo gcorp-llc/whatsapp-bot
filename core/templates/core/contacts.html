@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block title %}مخاطبین - سیستم مدیریت واتساپ{% endblock %}
+
+{% block content %}
+<div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+    <h2 class="text-2xl font-bold">مدیریت مخاطبین</h2>
+
+    <form method="post" enctype="multipart/form-data" class="bg-white p-4 rounded-lg shadow-md flex items-center gap-2">
+        {% csrf_token %}
+        {{ form.excel_file }}
+        <button type="submit" class="bg-indigo-600 text-white px-4 py-2 rounded hover:bg-indigo-700 transition">
+            وارد کردن از اکسل
+        </button>
+    </form>
+</div>
+
+<div class="bg-white rounded-lg shadow-md overflow-hidden">
+    <table class="w-full text-right border-collapse">
+        <thead>
+            <tr class="bg-gray-100 border-b">
+                <th class="p-4">نام</th>
+                <th class="p-4">شماره تلفن</th>
+                <th class="p-4">وضعیت</th>
+                <th class="p-4">زمان ارسال</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for contact in contacts %}
+            <tr class="border-b hover:bg-gray-50">
+                <td class="p-4">{{ contact.name }}</td>
+                <td class="p-4" dir="ltr">{{ contact.phone }}</td>
+                <td class="p-4">
+                    {% if contact.status == 'pending' %}
+                        <span class="bg-yellow-100 text-yellow-800 px-2 py-1 rounded-full text-sm">در انتظار</span>
+                    {% elif contact.status == 'sent' %}
+                        <span class="bg-green-100 text-green-800 px-2 py-1 rounded-full text-sm">ارسال شده</span>
+                    {% elif contact.status == 'failed' %}
+                        <span class="bg-red-100 text-red-800 px-2 py-1 rounded-full text-sm">ناموفق</span>
+                    {% elif contact.status == 'invalid' %}
+                        <span class="bg-gray-100 text-gray-800 px-2 py-1 rounded-full text-sm">نامعتبر</span>
+                    {% endif %}
+                </td>
+                <td class="p-4">{{ contact.sent_at|default:"---" }}</td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="4" class="p-8 text-center text-gray-500">مخاطبی یافت نشد.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
