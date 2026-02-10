@@ -1,0 +1,93 @@
+Watching for file changes with StatReloader
+[10/Feb/2026 12:57:08] "GET / HTTP/1.1" 200 6529
+[10/Feb/2026 12:57:08] "GET /static/css/dist/styles.css?v=1770715628 HTTP/1.1" 200 5382
+[10/Feb/2026 12:57:09] "GET /static/django-browser-reload/reload-listener.js HTTP/1.1" 200 623
+[10/Feb/2026 12:57:09] "GET /campaign/stats/ HTTP/1.1" 200 80
+[10/Feb/2026 12:57:09] "GET /static/django-browser-reload/reload-worker.js HTTP/1.1" 200 2711
+[10/Feb/2026 12:57:12] "GET /accounts/ HTTP/1.1" 200 3608
+[10/Feb/2026 12:57:12] "GET /static/css/dist/styles.css?v=1770715632 HTTP/1.1" 200 5382
+[10/Feb/2026 12:57:14] "GET /contacts/ HTTP/1.1" 200 3074
+[10/Feb/2026 12:57:14] "GET /static/css/dist/styles.css?v=1770715634 HTTP/1.1" 200 5382
+[10/Feb/2026 12:57:16] "GET /messages/ HTTP/1.1" 200 2912
+[10/Feb/2026 12:57:16] "GET /static/css/dist/styles.css?v=1770715636 HTTP/1.1" 200 5382
+[10/Feb/2026 12:58:26] "GET / HTTP/1.1" 200 6529
+[10/Feb/2026 12:58:26] "GET /static/css/dist/styles.css?v=1770715706 HTTP/1.1" 200 15055
+[10/Feb/2026 12:58:26] "GET /static/django-browser-reload/reload-listener.js HTTP/1.1" 200 623
+[10/Feb/2026 12:58:26] "GET /campaign/stats/ HTTP/1.1" 200 80
+[10/Feb/2026 12:58:26] "GET /static/django-browser-reload/reload-worker.js HTTP/1.1" 200 2711
+[10/Feb/2026 12:58:26] "GET / HTTP/1.1" 200 6529
+[10/Feb/2026 12:58:26] "GET /campaign/stats/ HTTP/1.1" 200 80
+[10/Feb/2026 12:58:28] "GET /accounts/ HTTP/1.1" 200 3608
+[10/Feb/2026 12:58:28] "GET /static/css/dist/styles.css?v=1770715708 HTTP/1.1" 200 15055
+[10/Feb/2026 12:58:31] "GET /contacts/ HTTP/1.1" 200 3074
+[10/Feb/2026 12:58:31] "GET /static/css/dist/styles.css?v=1770715711 HTTP/1.1" 200 15055
+[10/Feb/2026 12:58:33] "GET /messages/ HTTP/1.1" 200 2912
+[10/Feb/2026 12:58:33] "GET /static/css/dist/styles.css?v=1770715713 HTTP/1.1" 200 15055
+/app/core/utils.py changed, reloading.
+Performing system checks...
+
+System check identified no issues (0 silenced).
+February 10, 2026 - 12:56:14
+Django version 6.0.2, using settings 'whatsapp_marketing.settings'
+Starting development server at http://0.0.0.0:8000/
+Quit the server with CONTROL-C.
+
+WARNING: This is a development server. Do not use it in a production setting. Use a production WSGI or ASGI server instead.
+For more information on production servers see: https://docs.djangoproject.com/en/6.0/howto/deployment/
+Watching for file changes with StatReloader
+/app/core/views.py changed, reloading.
+Performing system checks...
+
+System check identified no issues (0 silenced).
+February 10, 2026 - 12:59:50
+Django version 6.0.2, using settings 'whatsapp_marketing.settings'
+Starting development server at http://0.0.0.0:8000/
+Quit the server with CONTROL-C.
+
+WARNING: This is a development server. Do not use it in a production setting. Use a production WSGI or ASGI server instead.
+For more information on production servers see: https://docs.djangoproject.com/en/6.0/howto/deployment/
+Watching for file changes with StatReloader
+/app/whatsapp_marketing/settings.py changed, reloading.
+Performing system checks...
+
+System check identified no issues (0 silenced).
+
+You have 19 unapplied migration(s). Your project may not work properly until you apply the migrations for app(s): admin, auth, contenttypes, core, sessions.
+Run 'python manage.py migrate' to apply them.
+February 10, 2026 - 13:01:47
+Django version 6.0.2, using settings 'whatsapp_marketing.settings'
+Starting development server at http://0.0.0.0:8000/
+Quit the server with CONTROL-C.
+
+WARNING: This is a development server. Do not use it in a production setting. Use a production WSGI or ASGI server instead.
+For more information on production servers see: https://docs.djangoproject.com/en/6.0/howto/deployment/
+Traceback (most recent call last):
+  File "/app/manage.py", line 23, in <module>
+    main()
+  File "/app/manage.py", line 19, in main
+    execute_from_command_line(sys.argv)
+  File "/home/jules/.pyenv/versions/3.12.12/lib/python3.12/site-packages/django/core/management/__init__.py", line 443, in execute_from_command_line
+    utility.execute()
+  File "/home/jules/.pyenv/versions/3.12.12/lib/python3.12/site-packages/django/core/management/__init__.py", line 383, in execute
+    settings.INSTALLED_APPS
+  File "/home/jules/.pyenv/versions/3.12.12/lib/python3.12/site-packages/django/conf/__init__.py", line 75, in __getattr__
+    self._setup(name)
+  File "/home/jules/.pyenv/versions/3.12.12/lib/python3.12/site-packages/django/conf/__init__.py", line 62, in _setup
+    self._wrapped = Settings(settings_module)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jules/.pyenv/versions/3.12.12/lib/python3.12/site-packages/django/conf/__init__.py", line 162, in __init__
+    mod = importlib.import_module(self.SETTINGS_MODULE)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jules/.pyenv/versions/3.12.12/lib/python3.12/importlib/__init__.py", line 90, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1387, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1331, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 935, in _load_unlocked
+  File "<frozen importlib._bootstrap_external>", line 999, in exec_module
+  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+  File "/app/whatsapp_marketing/settings.py", line 23, in <module>
+    SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "django-insecure-hnpz5ee0!j61opx_lje=byu@6h1e=2nvl-h(mtbg5ibt=**wx&")
+                 ^^
+NameError: name 'os' is not defined. Did you forget to import 'os'?

@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+
+{% block title %}اکانت‌ها - سیستم مدیریت واتساپ{% endblock %}
+
+{% block content %}
+<div class="mb-8">
+    <h2 class="text-2xl font-bold mb-4">افزودن اکانت جدید</h2>
+    <form method="post" class="bg-white p-4 rounded-lg shadow-md flex gap-4">
+        {% csrf_token %}
+        <input type="text" name="name" placeholder="نام اکانت (مثلاً شماره ۱)" class="flex-1 p-2 border rounded" required>
+        <button type="submit" class="bg-indigo-600 text-white px-6 py-2 rounded hover:bg-indigo-700 transition">افزودن</button>
+    </form>
+</div>
+
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+    {% for account in accounts %}
+    <div class="bg-white p-6 rounded-lg shadow-md border-t-4 {% if account.status == 'connected' %}border-green-500{% elif account.status == 'scanning' %}border-yellow-500{% else %}border-gray-300{% endif %}">
+        <div class="flex justify-between items-center mb-4">
+            <h3 class="text-xl font-bold">{{ account.name }}</h3>
+            <span class="text-sm px-2 py-1 rounded-full {% if account.status == 'connected' %}bg-green-100 text-green-800{% elif account.status == 'scanning' %}bg-yellow-100 text-yellow-800{% else %}bg-gray-100 text-gray-800{% endif %}">
+                {{ account.get_status_display }}
+            </span>
+        </div>
+
+        <div id="qr-container-{{ account.pk }}" class="mb-4 hidden">
+            <p class="text-sm text-gray-600 mb-2">QR کد را اسکن کنید:</p>
+            <div class="flex justify-center bg-gray-50 p-4 rounded border">
+                <img id="qr-image-{{ account.pk }}" src="" alt="QR Code" class="max-w-full h-auto">
+            </div>
+        </div>
+
+        <div class="flex gap-2">
+            {% if account.status == 'disconnected' %}
+            <button onclick="startConnecting({{ account.pk }})" class="flex-1 bg-blue-600 text-white py-2 rounded hover:bg-blue-700 transition">اتصال</button>
+            {% else %}
+            <a href="{% url 'disconnect_account' account.pk %}" class="flex-1 bg-red-600 text-white py-2 rounded text-center hover:bg-red-700 transition">قطع اتصال</a>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function startConnecting(pk) {
+        fetch(`/accounts/connect/${pk}/`)
+            .then(response => response.json())
+            .then(data => {
+                const qrContainer = document.getElementById(`qr-container-${pk}`);
+                qrContainer.classList.remove('hidden');
+                pollQR(pk);
+            });
+    }
+
+    function pollQR(pk) {
+        const qrImage = document.getElementById(`qr-image-${pk}`);
+        const interval = setInterval(() => {
+            fetch(`/accounts/qr/${pk}/`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'qr') {
+                        qrImage.src = `data:image/png;base64,${data.qr}`;
+                    } else if (data.status === 'connected') {
+                        clearInterval(interval);
+                        location.reload();
+                    } else if (data.status === 'error' || data.status === 'not_found') {
+                        clearInterval(interval);
+                        alert('خطا در بارگذاری QR کد');
+                    }
+                });
+        }, 3000);
+    }
+</script>
+{% endblock %}
