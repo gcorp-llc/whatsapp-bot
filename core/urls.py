@@ -12,4 +12,5 @@ urlpatterns = [
     path("campaign/stats/", views.get_stats, name="get_stats"),
     path("contacts/", views.ContactsView.as_view(), name="contacts"),
     path("messages/", views.MessageTemplatesView.as_view(), name="messages"),
+    path('autoreplies/', views.AutoRepliesView.as_view(), name='autoreplies'),
 ]

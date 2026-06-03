@@ -6,11 +6,22 @@
 <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
     <div>
         <h2 class="text-2xl font-bold mb-6">افزودن پیام جدید</h2>
-        <form method="post" class="bg-white p-6 rounded-lg shadow-md">
+        <form method="post" enctype="multipart/form-data" class="bg-white p-6 rounded-lg shadow-md">
             {% csrf_token %}
-            <div class="mb-4">
-                {{ form.content }}
-                <p class="text-xs text-gray-500 mt-1">از {name} برای قرار دادن نام مخاطب استفاده کنید.</p>
+            <div class="space-y-4 mb-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">نام قالب</label>
+                    {{ form.name }}
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">متن پیام</label>
+                    {{ form.content }}
+                    <p class="text-xs text-gray-500 mt-1">از {name} برای قرار دادن نام مخاطب استفاده کنید.</p>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">تصویر (اختیاری)</label>
+                    {{ form.image }}
+                </div>
             </div>
             <button type="submit" class="bg-indigo-600 text-white px-6 py-2 rounded hover:bg-indigo-700 transition w-full">
                 ذخیره پیام
@@ -23,7 +34,11 @@
         <div class="space-y-4">
             {% for template in templates %}
             <div class="bg-white p-4 rounded-lg shadow-md border-r-4 border-indigo-400">
-                <p class="whitespace-pre-wrap text-sm">{{ template.content }}</p>
+                <h4 class="font-bold border-b pb-1 mb-2">{{ template.name }}</h4>
+                {% if template.image %}
+                <img src="{{ template.image.url }}" class="w-full h-32 object-cover rounded mb-2">
+                {% endif %}
+                <p class="whitespace-pre-wrap text-sm text-gray-700">{{ template.content|truncatechars:200 }}</p>
             </div>
             {% empty %}
             <p class="text-gray-500 italic">هنوز هیچ پیامی تعریف نشده است.</p>
