@@ -3,13 +3,11 @@ from django.shortcuts import render, redirect
 from django.contrib import messages
 from django.urls import reverse_lazy
 import pandas as pd
-from .models import Contact, WhatsAppAccount, MessageTemplate, MessageLog, Settings
-from .forms import ExcelImportForm, MessageTemplateForm
-from .utils import WhatsAppBot
+from .models import Contact, WhatsAppAccount, MessageTemplate, MessageLog, Settings, AutoReply
+from .forms import ExcelImportForm, MessageTemplateForm, AutoReplyForm
+from .utils import bot_manager
 from django.http import JsonResponse
 from django.db import connection
-
-ACTIVE_BOTS = {}
 
 class DashboardView(TemplateView):
     template_name = "core/dashboard.html"
@@ -42,18 +40,20 @@ class AccountsView(ListView):
 
 def connect_account(request, pk):
     account = WhatsAppAccount.objects.get(pk=pk)
-    if account.pk not in ACTIVE_BOTS:
-        bot = WhatsAppBot(account.session_path)
-        bot.setup_driver()
-        ACTIVE_BOTS[account.pk] = bot
+    bot = bot_manager.get_bot(account.pk, account.session_path)
+    if bot:
         account.status = 'scanning'
         account.save()
-    return JsonResponse({"status": "starting"})
+        return JsonResponse({"status": "starting"})
+    return JsonResponse({"status": "error"})
 
 def get_qr(request, pk):
-    bot = ACTIVE_BOTS.get(int(pk))
+    bot = bot_manager.get_bot(int(pk))
     if bot:
-        qr_data = bot.get_qr_code()
+        # Run async in thread
+        future = bot_manager.run_async(bot.get_qr_code())
+        qr_data = future.result(timeout=30)
+
         if qr_data == "CONNECTED":
             account = WhatsAppAccount.objects.get(pk=pk)
             account.status = 'connected'
@@ -66,115 +66,126 @@ def get_qr(request, pk):
     return JsonResponse({"status": "not_found"})
 
 import threading
-
-CAMPAIGN_RUNNING = False
+import time
+import random
 
 def run_campaign():
-    global CAMPAIGN_RUNNING
-    CAMPAIGN_RUNNING = True
+    from .models import Campaign
+    campaign, _ = Campaign.objects.get_or_create(name="Default Campaign")
+    if campaign.status == 'running':
+        return # Already running
 
-    contacts = Contact.objects.filter(status='pending')
-    accounts = WhatsAppAccount.objects.filter(status='connected')
-    templates = MessageTemplate.objects.all()
-    settings = Settings.objects.first() or Settings.objects.create()
+    campaign.status = 'running'
+    campaign.save()
 
-    if not accounts.exists() or not templates.exists():
-        CAMPAIGN_RUNNING = False
-        return
+    try:
+        settings = Settings.objects.first() or Settings.objects.create()
+        sent_count = 0
 
-    account_bots = []
-    for acc in accounts:
-        if acc.pk in ACTIVE_BOTS:
-            account_bots.append((acc, ACTIVE_BOTS[acc.pk]))
+        while campaign.status == 'running':
+            # Refresh from DB
+            campaign.refresh_from_db()
+            if campaign.status != 'running':
+                break
 
-    if not account_bots:
-        CAMPAIGN_RUNNING = False
-        return
+            contact = Contact.objects.filter(status='pending').first()
+            if not contact:
+                campaign.status = 'completed'
+                campaign.save()
+                break
 
-    sent_count = 0
-    for contact in contacts:
-        if not CAMPAIGN_RUNNING:
-            break
+            # Check working hours
+            current_hour = pd.Timestamp.now().hour
+            if not (settings.working_hours_start <= current_hour < settings.working_hours_end):
+                time.sleep(300) # Wait 5 mins
+                continue
 
-        # Check working hours
-        current_hour = pd.Timestamp.now().hour
-        if not (settings.working_hours_start <= current_hour < settings.working_hours_end):
-            # Wait 10 minutes and check again
-            time.sleep(600)
-            continue
+            # Get connected accounts
+            accounts = WhatsAppAccount.objects.filter(status='connected')
+            if not accounts.exists():
+                campaign.status = 'paused'
+                campaign.save()
+                break
 
-        # Randomly select a bot/account
-        # Re-check active bots to ensure they are still connected
-        account_bots = []
-        for acc in accounts:
-            if acc.pk in ACTIVE_BOTS:
-                account_bots.append((acc, ACTIVE_BOTS[acc.pk]))
+            acc = random.choice(accounts)
+            bot = bot_manager.get_bot(acc.pk, acc.session_path)
 
-        if not account_bots:
-            CAMPAIGN_RUNNING = False
-            break
+            if not bot:
+                continue
 
-        acc, bot = random.choice(account_bots)
+            templates = MessageTemplate.objects.all()
+            if not templates.exists():
+                campaign.status = 'paused'
+                campaign.save()
+                break
 
-        # Randomly select a template
-        template = random.choice(templates)
-        message = template.content.format(name=contact.name)
+            template = random.choice(templates)
+            message = template.content.replace('{name}', contact.name)
+            image_path = template.image.path if template.image else None
 
-        # Send
-        status = bot.send_message(contact.phone, message)
+            # Run async send in bot manager loop
+            future = bot_manager.run_async(bot.send_message(contact.phone, message, image_path))
+            status = future.result(timeout=120)
 
-        if status == "SENT":
-            contact.status = 'sent'
-            contact.sent_at = pd.Timestamp.now()
-            contact.save()
-            MessageLog.objects.create(
-                contact=contact,
-                account=acc,
-                template=template,
-                status='sent'
-            )
-            sent_count += 1
+            if status == "SENT":
+                contact.status = 'sent'
+                contact.sent_at = pd.Timestamp.now()
+                contact.save()
+                MessageLog.objects.create(
+                    contact=contact,
+                    account=acc,
+                    template=template,
+                    status='sent'
+                )
+                sent_count += 1
 
-            # Anti-block delays
-            if sent_count % settings.batch_size == 0:
-                time.sleep(random.randint(settings.long_break_min, settings.long_break_max))
+                # Anti-block
+                delay = random.randint(settings.min_delay, settings.max_delay)
+                if sent_count % settings.batch_size == 0:
+                    delay = random.randint(settings.long_break_min, settings.long_break_max)
+                time.sleep(delay)
+            elif status == "INVALID":
+                contact.status = 'invalid'
+                contact.save()
             else:
-                time.sleep(random.randint(settings.min_delay, settings.max_delay))
-        elif status == "INVALID":
-            contact.status = 'invalid'
-            contact.save()
-        else:
-            contact.status = 'failed'
-            contact.save()
-            MessageLog.objects.create(
-                contact=contact,
-                account=acc,
-                template=template,
-                status='failed'
-            )
-            time.sleep(30) # Wait a bit on failure
+                contact.status = 'failed'
+                contact.save()
+                time.sleep(60) # Wait on failure
 
-    CAMPAIGN_RUNNING = False
-    connection.close()
+    except Exception as e:
+        print(f"Campaign error: {e}")
+        campaign.status = 'paused'
+        campaign.save()
+    finally:
+        connection.close()
 
 def start_campaign(request):
-    global CAMPAIGN_RUNNING
-    if not CAMPAIGN_RUNNING:
-        threading.Thread(target=run_campaign).start()
+    from .models import Campaign
+    campaign, _ = Campaign.objects.get_or_create(name="Default Campaign")
+    if campaign.status != 'running':
+        campaign.status = 'running'
+        campaign.save()
+        threading.Thread(target=run_campaign, daemon=True).start()
         messages.success(request, "کمپین شروع شد.")
     return redirect("dashboard")
 
 def stop_campaign(request):
-    global CAMPAIGN_RUNNING
-    CAMPAIGN_RUNNING = False
+    from .models import Campaign
+    campaign, _ = Campaign.objects.get_or_create(name="Default Campaign")
+    campaign.status = 'paused'
+    campaign.save()
     messages.info(request, "کمپین متوقف شد.")
     return redirect("dashboard")
 
 def get_stats(request):
+    from .models import Campaign
     total = Contact.objects.count()
     sent = Contact.objects.filter(status='sent').count()
     failed = Contact.objects.filter(status='failed').count()
     pending = Contact.objects.filter(status='pending').count()
+
+    campaign = Campaign.objects.filter(name="Default Campaign").first()
+    running = campaign.status == 'running' if campaign else False
 
     # Get last 10 logs for progress chart
     logs = MessageLog.objects.order_by('-timestamp')[:10]
@@ -185,14 +196,12 @@ def get_stats(request):
         "sent": sent,
         "failed": failed,
         "pending": pending,
-        "running": CAMPAIGN_RUNNING,
+        "running": running,
         "logs": log_data
     })
 
 def disconnect_account(request, pk):
-    bot = ACTIVE_BOTS.pop(int(pk), None)
-    if bot:
-        bot.close()
+    bot_manager.disconnect_bot(int(pk))
     account = WhatsAppAccount.objects.get(pk=pk)
     account.status = 'disconnected'
     account.save()
@@ -232,6 +241,23 @@ class ContactsView(ListView, FormView):
         except Exception as e:
             messages.error(self.request, f"خطا در خواندن فایل اکسل: {e}")
 
+        return super().form_valid(form)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['form'] = self.get_form()
+        return context
+
+class AutoRepliesView(ListView, FormView):
+    model = AutoReply
+    template_name = "core/autoreplies.html"
+    context_object_name = "replies"
+    form_class = AutoReplyForm
+    success_url = reverse_lazy("autoreplies")
+
+    def form_valid(self, form):
+        form.save()
+        messages.success(self.request, "پاسخ خودکار جدید با موفقیت اضافه شد.")
         return super().form_valid(form)
 
     def get_context_data(self, **kwargs):

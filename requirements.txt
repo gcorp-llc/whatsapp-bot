@@ -2,9 +2,8 @@ django>=5.0
 django-tailwind
 pandas
 openpyxl
-selenium
-webdriver-manager
-pyperclip
+playwright
+Pillow
 django-browser-reload
 requests
 pytailwindcss

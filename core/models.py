@@ -32,10 +32,34 @@ class Contact(models.Model):
         return f"{self.name} ({self.phone})"
 
 class MessageTemplate(models.Model):
+    name = models.CharField(max_length=100, verbose_name="نام قالب", default="قالب بدون نام")
     content = models.TextField(verbose_name="متن پیام")
+    image = models.ImageField(upload_to='templates/', null=True, blank=True, verbose_name="تصویر (اختیاری)")
 
     def __str__(self):
-        return self.content[:50]
+        return self.name
+
+class AutoReply(models.Model):
+    keyword = models.CharField(max_length=100, verbose_name="کلمه کلیدی")
+    response = models.TextField(verbose_name="پاسخ")
+    is_active = models.BooleanField(default=True, verbose_name="فعال")
+
+    def __str__(self):
+        return self.keyword
+
+class Campaign(models.Model):
+    STATUS_CHOICES = [
+        ('running', 'در حال اجرا'),
+        ('paused', 'متوقف شده'),
+        ('completed', 'تکمیل شده'),
+    ]
+    name = models.CharField(max_length=100, verbose_name="نام کمپین")
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='paused')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return self.name
 
 class MessageLog(models.Model):
     contact = models.ForeignKey(Contact, on_delete=models.CASCADE, verbose_name="مخاطب")
