@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% load ui %}
+
+{% block title %}گزارش ارسال‌ها | واتساپ‌یار{% endblock %}
+{% block page_title %}گزارش ارسال‌ها{% endblock %}
+{% block page_subtitle %}سابقه کامل ارسال‌ها، خطاها و وضعیت هر مخاطب{% endblock %}
+
+{% block page_actions %}
+<a href="{% url 'export_logs' %}" class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-slate-50">
+    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+    خروجی CSV
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="mb-5 flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm md:flex-row md:items-center">
+    <form method="get" class="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
+        <div class="relative flex-1">
+            <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"/></svg>
+            </span>
+            <input type="text" name="q" value="{{ query }}" placeholder="جستجو بر اساس نام، شماره یا پیام خطا..." class="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pr-10 pl-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-500/20">
+        </div>
+        <select name="status" class="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-700 shadow-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20">
+            <option value="">همه وضعیت‌ها</option>
+            {% for value, label in status_choices %}
+            <option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-slate-800">فیلتر</button>
+        {% if query or status_filter %}
+        <a href="{% url 'logs' %}" class="rounded-xl bg-slate-100 px-3.5 py-2.5 text-center text-xs font-bold text-slate-600 transition hover:bg-slate-200">حذف فیلترها</a>
+        {% endif %}
+    </form>
+    <span class="shrink-0 text-xs text-slate-400">{{ filtered_total|fa_digits }} گزارش</span>
+</div>
+
+<div class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+    <div class="overflow-x-auto">
+        <table class="w-full min-w-[820px] text-right text-sm">
+            <thead class="bg-slate-50/80 text-xs text-slate-500">
+                <tr>
+                    <th class="px-5 py-3.5 font-medium">مخاطب</th>
+                    <th class="px-5 py-3.5 font-medium">اکانت</th>
+                    <th class="px-5 py-3.5 font-medium">قالب</th>
+                    <th class="px-5 py-3.5 font-medium">وضعیت</th>
+                    <th class="px-5 py-3.5 font-medium">زمان</th>
+                    <th class="px-5 py-3.5 font-medium">جزئیات خطا</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for log in logs %}
+                <tr class="transition hover:bg-slate-50/60">
+                    <td class="px-5 py-3.5">
+                        <div class="font-medium text-slate-800">{{ log.contact.name }}</div>
+                        <div class="ltr text-right font-mono text-[11px] text-slate-400">{{ log.contact.phone }}</div>
+                    </td>
+                    <td class="px-5 py-3.5 text-xs text-slate-500">{{ log.account.name|default:"—" }}</td>
+                    <td class="px-5 py-3.5 text-xs text-slate-500">{{ log.template.name|default:"—" }}</td>
+                    <td class="px-5 py-3.5">
+                        {% if log.status == 'sent' %}
+                        <span class="inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">ارسال موفق</span>
+                        {% elif log.status == 'invalid' %}
+                        <span class="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-600">نامعتبر</span>
+                        {% else %}
+                        <span class="inline-flex rounded-full bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-700">ناموفق</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-5 py-3.5 text-xs text-slate-400">{{ log.timestamp|jalali }}</td>
+                    <td class="max-w-[260px] truncate px-5 py-3.5 text-xs text-slate-400" title="{{ log.error_message }}">{{ log.error_message|default:"—" }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="px-5 py-14 text-center text-sm text-slate-400">گزارشی مطابق فیلترها یافت نشد.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if is_paginated %}
+    <div class="flex items-center justify-between border-t border-slate-100 px-5 py-4 text-xs">
+        <span class="text-slate-500">صفحه {{ page_obj.number|fa_digits }} از {{ page_obj.paginator.num_pages|fa_digits }}</span>
+        <div class="flex items-center gap-2">
+            {% if page_obj.has_previous %}
+            <a href="?page={{ page_obj.previous_page_number }}{% if querystring %}&{{ querystring }}{% endif %}" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-bold text-slate-600 transition hover:bg-slate-50">قبلی</a>
+            {% endif %}
+            {% if page_obj.has_next %}
+            <a href="?page={{ page_obj.next_page_number }}{% if querystring %}&{{ querystring }}{% endif %}" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-bold text-slate-600 transition hover:bg-slate-50">بعدی</a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

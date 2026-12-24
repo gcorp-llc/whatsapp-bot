@@ -1,54 +1,189 @@
 {% extends "base.html" %}
+{% load ui %}
 
-{% block title %}مخاطبین - سیستم مدیریت واتساپ{% endblock %}
+{% block title %}مخاطبین | واتساپ‌یار{% endblock %}
+{% block page_title %}مدیریت مخاطبین{% endblock %}
+{% block page_subtitle %}ورود از اکسل، افزودن دستی، جستجو و مدیریت وضعیت ارسال{% endblock %}
+
+{% block page_actions %}
+<button type="button" onclick="togglePanel('import-panel')" class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-emerald-600/20 transition hover:bg-emerald-700">
+    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5"/></svg>
+    ورود از اکسل
+</button>
+{% endblock %}
 
 {% block content %}
-<div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
-    <h2 class="text-2xl font-bold">مدیریت مخاطبین</h2>
+<!-- Import panel -->
+<div id="import-panel" class="mb-6 hidden rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm">
+    <div class="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+        <form method="post" enctype="multipart/form-data" class="flex flex-1 flex-col gap-3 sm:flex-row sm:items-end">
+            {% csrf_token %}
+            <div class="flex-1">
+                <label class="mb-1.5 block text-xs font-medium text-slate-600">فایل اکسل یا CSV (ستون‌های Name و Phone Number یا نام و شماره تلفن)</label>
+                {{ form.excel_file }}
+            </div>
+            <button type="submit" class="shrink-0 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700">
+                شروع ورود
+            </button>
+        </form>
+        <div class="flex shrink-0 flex-wrap gap-2">
+            <a href="{% url 'sample_excel' %}" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-600 transition hover:bg-slate-50">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+                دانلود فایل نمونه
+            </a>
+            <a href="{% url 'export_contacts' %}" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-600 transition hover:bg-slate-50">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+                خروجی CSV
+            </a>
+        </div>
+    </div>
+    <p class="mt-3 text-xs leading-6 text-slate-500">شماره‌ها به‌صورت خودکار استانداردسازی می‌شوند (مثلاً ۰۹۱۲... به ۹۸۹۱۲...). شماره‌های تکراری اضافه نمی‌شوند و شماره‌های نامعتبر در گزارش ذخیره می‌شوند.</p>
+</div>
 
-    <form method="post" enctype="multipart/form-data" class="bg-white p-4 rounded-lg shadow-md flex items-center gap-2">
+<!-- Add contact panel -->
+<div id="add-panel" class="mb-6 hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <form method="post" action="{% url 'add_contact' %}" class="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:items-end">
         {% csrf_token %}
-        {{ form.excel_file }}
-        <button type="submit" class="bg-indigo-600 text-white px-4 py-2 rounded hover:bg-indigo-700 transition">
-            وارد کردن از اکسل
-        </button>
+        <div>
+            <label class="mb-1.5 block text-xs font-medium text-slate-600">نام مخاطب</label>
+            <input type="text" name="name" required placeholder="مثلاً علی رضایی" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20">
+        </div>
+        <div>
+            <label class="mb-1.5 block text-xs font-medium text-slate-600">شماره تلفن</label>
+            <input type="text" name="phone" required dir="ltr" placeholder="09121234567" class="ltr w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-right text-sm text-slate-800 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20">
+        </div>
+        <button type="submit" class="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-slate-800">افزودن مخاطب</button>
     </form>
 </div>
 
-<div class="bg-white rounded-lg shadow-md overflow-hidden">
-    <table class="w-full text-right border-collapse">
-        <thead>
-            <tr class="bg-gray-100 border-b">
-                <th class="p-4">نام</th>
-                <th class="p-4">شماره تلفن</th>
-                <th class="p-4">وضعیت</th>
-                <th class="p-4">زمان ارسال</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for contact in contacts %}
-            <tr class="border-b hover:bg-gray-50">
-                <td class="p-4">{{ contact.name }}</td>
-                <td class="p-4" dir="ltr">{{ contact.phone }}</td>
-                <td class="p-4">
-                    {% if contact.status == 'pending' %}
-                        <span class="bg-yellow-100 text-yellow-800 px-2 py-1 rounded-full text-sm">در انتظار</span>
-                    {% elif contact.status == 'sent' %}
-                        <span class="bg-green-100 text-green-800 px-2 py-1 rounded-full text-sm">ارسال شده</span>
-                    {% elif contact.status == 'failed' %}
-                        <span class="bg-red-100 text-red-800 px-2 py-1 rounded-full text-sm">ناموفق</span>
-                    {% elif contact.status == 'invalid' %}
-                        <span class="bg-gray-100 text-gray-800 px-2 py-1 rounded-full text-sm">نامعتبر</span>
-                    {% endif %}
-                </td>
-                <td class="p-4">{{ contact.sent_at|default:"---" }}</td>
-            </tr>
-            {% empty %}
-            <tr>
-                <td colspan="4" class="p-8 text-center text-gray-500">مخاطبی یافت نشد.</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+<!-- Status tabs -->
+<div class="mb-4 flex flex-wrap items-center gap-2">
+    <a href="?{% if query %}q={{ query|urlencode }}{% endif %}" class="rounded-xl px-3.5 py-2 text-xs font-bold transition {% if not status_filter %}bg-slate-900 text-white shadow-sm{% else %}bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50{% endif %}">
+        همه <span class="mr-1 opacity-70">{{ counts.all|fa_digits }}</span>
+    </a>
+    <a href="?status=pending{% if query %}&q={{ query|urlencode }}{% endif %}" class="rounded-xl px-3.5 py-2 text-xs font-bold transition {% if status_filter == 'pending' %}bg-amber-500 text-white shadow-sm{% else %}bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50{% endif %}">
+        در انتظار <span class="mr-1 opacity-70">{{ counts.pending|fa_digits }}</span>
+    </a>
+    <a href="?status=sent{% if query %}&q={{ query|urlencode }}{% endif %}" class="rounded-xl px-3.5 py-2 text-xs font-bold transition {% if status_filter == 'sent' %}bg-emerald-600 text-white shadow-sm{% else %}bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50{% endif %}">
+        ارسال شده <span class="mr-1 opacity-70">{{ counts.sent|fa_digits }}</span>
+    </a>
+    <a href="?status=failed{% if query %}&q={{ query|urlencode }}{% endif %}" class="rounded-xl px-3.5 py-2 text-xs font-bold transition {% if status_filter == 'failed' %}bg-rose-600 text-white shadow-sm{% else %}bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50{% endif %}">
+        ناموفق <span class="mr-1 opacity-70">{{ counts.failed|fa_digits }}</span>
+    </a>
+    <a href="?status=invalid{% if query %}&q={{ query|urlencode }}{% endif %}" class="rounded-xl px-3.5 py-2 text-xs font-bold transition {% if status_filter == 'invalid' %}bg-slate-600 text-white shadow-sm{% else %}bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50{% endif %}">
+        نامعتبر <span class="mr-1 opacity-70">{{ counts.invalid|fa_digits }}</span>
+    </a>
 </div>
+
+<!-- Toolbar -->
+<div class="mb-4 flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm md:flex-row md:items-center md:justify-between">
+    <form method="get" class="flex flex-1 items-center gap-2">
+        {% if status_filter %}<input type="hidden" name="status" value="{{ status_filter }}">{% endif %}
+        <div class="relative flex-1">
+            <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"/></svg>
+            </span>
+            <input type="text" name="q" value="{{ query }}" placeholder="جستجو بر اساس نام یا شماره تلفن..." class="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pr-10 pl-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-500/20">
+        </div>
+        <button type="submit" class="rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-slate-800">جستجو</button>
+        {% if query %}
+        <a href="?{% if status_filter %}status={{ status_filter }}{% endif %}" class="rounded-xl bg-slate-100 px-3.5 py-2.5 text-xs font-bold text-slate-600 transition hover:bg-slate-200">پاک کردن</a>
+        {% endif %}
+    </form>
+    <div class="flex flex-wrap items-center gap-2">
+        <button type="button" onclick="togglePanel('add-panel')" class="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-600 transition hover:bg-slate-50">+ افزودن دستی</button>
+        <form method="post" action="{% url 'reset_contacts' %}" data-confirm="وضعیت مخاطبین ناموفق و نامعتبر برای ارسال مجدد بازنشانی شود؟">
+            {% csrf_token %}
+            <input type="hidden" name="mode" value="failed">
+            <button type="submit" class="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-700 transition hover:bg-amber-100">بازنشانی ناموفق‌ها</button>
+        </form>
+        <form method="post" action="{% url 'reset_contacts' %}" data-confirm="وضعیت تمام مخاطبین (از جمله ارسال‌شده‌ها) به «در انتظار» تغییر کند؟">
+            {% csrf_token %}
+            <input type="hidden" name="mode" value="all">
+            <button type="submit" class="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-600 transition hover:bg-slate-50">بازنشانی همه</button>
+        </form>
+        <form method="post" action="{% url 'clear_contacts' %}" data-confirm="تمام مخاطبین حذف شوند؟ این عمل قابل بازگشت نیست.">
+            {% csrf_token %}
+            <button type="submit" class="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-600 transition hover:bg-rose-100">حذف همه</button>
+        </form>
+    </div>
+</div>
+
+<!-- Table -->
+<div class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+    <div class="overflow-x-auto">
+        <table class="w-full min-w-[720px] text-right text-sm">
+            <thead class="bg-slate-50/80 text-xs text-slate-500">
+                <tr>
+                    <th class="px-5 py-3.5 font-medium">نام مخاطب</th>
+                    <th class="px-5 py-3.5 font-medium">شماره تلفن</th>
+                    <th class="px-5 py-3.5 font-medium">وضعیت</th>
+                    <th class="px-5 py-3.5 font-medium">زمان ارسال</th>
+                    <th class="px-5 py-3.5 font-medium">عملیات</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for contact in contacts %}
+                <tr class="transition hover:bg-slate-50/60">
+                    <td class="px-5 py-3.5 font-medium text-slate-800">{{ contact.name }}</td>
+                    <td class="ltr px-5 py-3.5 text-right font-mono text-xs text-slate-600">{{ contact.phone }}</td>
+                    <td class="px-5 py-3.5">
+                        {% if contact.status == 'sent' %}
+                        <span class="inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">ارسال شده</span>
+                        {% elif contact.status == 'failed' %}
+                        <span class="inline-flex rounded-full bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-700">ناموفق</span>
+                        {% elif contact.status == 'invalid' %}
+                        <span class="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-600">نامعتبر</span>
+                        {% else %}
+                        <span class="inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-700">در انتظار</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-5 py-3.5 text-xs text-slate-500">{{ contact.sent_at|jalali|default:"—" }}</td>
+                    <td class="px-5 py-3.5">
+                        <form method="post" action="{% url 'delete_contact' contact.pk %}" data-confirm="مخاطب «{{ contact.name }}» حذف شود؟">
+                            {% csrf_token %}
+                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                            <button type="submit" class="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600" title="حذف">
+                                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0"/></svg>
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" class="px-5 py-14 text-center">
+                        <div class="flex flex-col items-center gap-2 text-slate-400">
+                            <svg class="h-10 w-10" fill="none" stroke="currentColor" stroke-width="1.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Z"/></svg>
+                            <p class="text-sm">مخاطبی یافت نشد.</p>
+                            <p class="text-xs">با دکمه «ورود از اکسل» فایل خود را بارگذاری کنید.</p>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if is_paginated %}
+    <div class="flex items-center justify-between border-t border-slate-100 px-5 py-4 text-xs">
+        <span class="text-slate-500">صفحه {{ page_obj.number|fa_digits }} از {{ page_obj.paginator.num_pages|fa_digits }} &middot; {{ filtered_total|fa_digits }} مخاطب</span>
+        <div class="flex items-center gap-2">
+            {% if page_obj.has_previous %}
+            <a href="?page={{ page_obj.previous_page_number }}{% if querystring %}&{{ querystring }}{% endif %}" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-bold text-slate-600 transition hover:bg-slate-50">قبلی</a>
+            {% endif %}
+            {% if page_obj.has_next %}
+            <a href="?page={{ page_obj.next_page_number }}{% if querystring %}&{{ querystring }}{% endif %}" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-bold text-slate-600 transition hover:bg-slate-50">بعدی</a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function togglePanel(id) {
+        document.getElementById(id).classList.toggle('hidden');
+    }
+</script>
 {% endblock %}

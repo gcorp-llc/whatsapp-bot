@@ -1,63 +1,236 @@
 {% extends "base.html" %}
+{% load ui %}
 
-{% block title %}داشبورد - سیستم مدیریت واتساپ{% endblock %}
+{% block title %}داشبورد | واتساپ‌یار{% endblock %}
+{% block page_title %}داشبورد{% endblock %}
+{% block page_subtitle %}نمای کلی وضعیت ارسال، کمپین و اکانت‌ها{% endblock %}
+
+{% block page_actions %}
+<div class="flex items-center gap-2">
+    <form method="post" action="{% url 'start_campaign' %}" id="start-form">
+        {% csrf_token %}
+        <button type="submit" id="start-btn" class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-emerald-600/20 transition hover:bg-emerald-700 disabled:opacity-50 {% if campaign.status == 'running' and worker_running %}hidden{% endif %}">
+            <svg class="h-4 w-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            شروع کمپین
+        </button>
+    </form>
+    <form method="post" action="{% url 'stop_campaign' %}" id="stop-form">
+        {% csrf_token %}
+        <button type="submit" id="stop-btn" class="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-rose-600/20 transition hover:bg-rose-700 {% if not campaign.status == 'running' or not worker_running %}hidden{% endif %}">
+            <svg class="h-4 w-4" fill="currentColor" viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg>
+            توقف کمپین
+        </button>
+    </form>
+</div>
+{% endblock %}
 
 {% block content %}
-<div class="flex justify-between items-center mb-6">
-    <h2 class="text-2xl font-bold">وضعیت کلی</h2>
-    <div class="flex gap-4">
-        <a href="{% url 'start_campaign' %}" id="start-btn" class="bg-green-600 text-white px-6 py-2 rounded shadow hover:bg-green-700 transition">شروع کمپین</a>
-        <a href="{% url 'stop_campaign' %}" id="stop-btn" class="bg-red-600 text-white px-6 py-2 rounded shadow hover:bg-red-700 transition hidden">توقف کمپین</a>
-    </div>
+{% if campaign.status == 'completed' %}
+<div class="mb-6 flex items-center gap-3 rounded-2xl border border-sky-200 bg-sky-50 px-5 py-4 text-sm text-sky-800">
+    <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
+    <span>کمپین قبلی تکمیل شده است. برای شروع مجدد، مخاطبین جدید اضافه کنید یا وضعیت آن‌ها را بازنشانی کنید.</span>
 </div>
-
-<div class="grid grid-cols-1 md:grid-cols-4 gap-6">
-    <div class="bg-white p-6 rounded-lg shadow-md border-r-4 border-indigo-500">
-        <h3 class="text-gray-500 text-sm font-medium">کل مخاطبین</h3>
-        <p id="stat-total" class="text-3xl font-bold">{{ total_contacts }}</p>
-    </div>
-    <div class="bg-white p-6 rounded-lg shadow-md border-r-4 border-green-500">
-        <h3 class="text-gray-500 text-sm font-medium">ارسال شده</h3>
-        <p id="stat-sent" class="text-3xl font-bold">{{ sent_contacts }}</p>
-    </div>
-    <div class="bg-white p-6 rounded-lg shadow-md border-r-4 border-red-500">
-        <h3 class="text-gray-500 text-sm font-medium">خطا</h3>
-        <p id="stat-failed" class="text-3xl font-bold">{{ failed_contacts }}</p>
-    </div>
-    <div class="bg-white p-6 rounded-lg shadow-md border-r-4 border-yellow-500">
-        <h3 class="text-gray-500 text-sm font-medium">در انتظار</h3>
-        <p id="stat-pending" class="text-3xl font-bold">{{ pending_contacts }}</p>
-    </div>
+{% endif %}
+{% if campaign.last_error %}
+<div class="mb-6 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-800">
+    <svg class="mt-0.5 h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/></svg>
+    <div><span class="font-bold">آخرین خطای کمپین:</span> {{ campaign.last_error }}</div>
 </div>
+{% endif %}
 
-<div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-8">
-    <div class="bg-white p-6 rounded-lg shadow-md">
-        <h2 class="text-xl font-bold mb-4">روند پیشرفت (۱۰ مورد اخیر)</h2>
-        <canvas id="progressChart" height="200"></canvas>
+<!-- Stat cards -->
+<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:shadow-md">
+        <div class="flex items-start justify-between">
+            <div>
+                <p class="text-xs font-medium text-slate-500">کل مخاطبین</p>
+                <p id="stat-total" class="mt-2 text-3xl font-extrabold text-slate-900">{{ total_contacts|fa_digits }}</p>
+            </div>
+            <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
+                <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Z"/></svg>
+            </span>
+        </div>
+        <p class="mt-3 text-xs text-slate-400">{{ connected_accounts|fa_digits }} اکانت متصل از {{ total_accounts|fa_digits }} اکانت</p>
     </div>
 
-    <div class="bg-white p-6 rounded-lg shadow-md">
-        <h2 class="text-xl font-bold mb-4">تنظیمات ضد بلاک فعلی</h2>
-        <div class="space-y-3 text-sm">
-            <div class="flex justify-between border-b pb-2">
-                <span>تاخیر بین پیام‌ها:</span>
-                <span class="font-bold">{{ settings.min_delay }} تا {{ settings.max_delay }} ثانیه</span>
+    <div class="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:shadow-md">
+        <div class="flex items-start justify-between">
+            <div>
+                <p class="text-xs font-medium text-slate-500">ارسال موفق</p>
+                <p id="stat-sent" class="mt-2 text-3xl font-extrabold text-emerald-600">{{ sent_contacts|fa_digits }}</p>
             </div>
-            <div class="flex justify-between border-b pb-2">
-                <span>استراحت بعد از هر دسته:</span>
-                <span class="font-bold">{{ settings.batch_size }} پیام</span>
-            </div>
-            <div class="flex justify-between border-b pb-2">
-                <span>ساعات کاری:</span>
-                <span class="font-bold">{{ settings.working_hours_start }}:00 تا {{ settings.working_hours_end }}:00</span>
-            </div>
-            <div class="flex justify-between">
-                <span>اکانت‌های متصل:</span>
-                <span class="font-bold">{{ connected_accounts }}</span>
-            </div>
+            <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+                <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
+            </span>
         </div>
         <div class="mt-4">
-            <a href="/admin/core/settings/" class="text-indigo-600 hover:underline text-sm">تغییر تنظیمات در پنل ادمین</a>
+            <div class="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                <div id="progress-bar" class="h-full rounded-full bg-gradient-to-l from-emerald-400 to-teal-600 transition-all duration-500" style="width: {{ progress_percent }}%"></div>
+            </div>
+            <p class="mt-2 text-xs text-slate-400"><span id="progress-text">{{ progress_percent|fa_digits }}</span>٪ پیشرفت کل</p>
+        </div>
+    </div>
+
+    <div class="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:shadow-md">
+        <div class="flex items-start justify-between">
+            <div>
+                <p class="text-xs font-medium text-slate-500">ناموفق / نامعتبر</p>
+                <p class="mt-2 text-3xl font-extrabold text-rose-600"><span id="stat-failed">{{ failed_contacts|fa_digits }}</span><span class="text-lg text-slate-300"> / </span><span id="stat-invalid" class="text-2xl">{{ invalid_contacts|fa_digits }}</span></p>
+            </div>
+            <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-rose-50 text-rose-600">
+                <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z"/></svg>
+            </span>
+        </div>
+        <p class="mt-3 text-xs text-slate-400">خطاهای ارسال و شماره‌های نامعتبر</p>
+    </div>
+
+    <div class="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:shadow-md">
+        <div class="flex items-start justify-between">
+            <div>
+                <p class="text-xs font-medium text-slate-500">در انتظار ارسال</p>
+                <p id="stat-pending" class="mt-2 text-3xl font-extrabold text-amber-500">{{ pending_contacts|fa_digits }}</p>
+            </div>
+            <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-50 text-amber-500">
+                <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
+            </span>
+        </div>
+        <p class="mt-3 text-xs text-slate-400">آماده برای ارسال در کمپین بعدی</p>
+    </div>
+</div>
+
+<!-- Quota + Charts -->
+<div class="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
+    <div class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm xl:col-span-2">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div>
+                <h3 class="text-base font-bold text-slate-900">روند ارسال ۷ روز اخیر</h3>
+                <p class="text-xs text-slate-500">تعداد پیام‌های موفق و ناموفق در هر روز</p>
+            </div>
+            <div class="flex items-center gap-4 text-xs text-slate-500">
+                <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-emerald-500"></span>موفق</span>
+                <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-rose-400"></span>ناموفق</span>
+            </div>
+        </div>
+        <div class="relative h-64">
+            <canvas id="dailyChart"></canvas>
+        </div>
+    </div>
+
+    <div class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+        <div class="mb-4">
+            <h3 class="text-base font-bold text-slate-900">توزیع وضعیت مخاطبین</h3>
+            <p class="text-xs text-slate-500">نسبت هر وضعیت به کل مخاطبین</p>
+        </div>
+        <div class="relative mx-auto h-52 w-52">
+            <canvas id="statusChart"></canvas>
+        </div>
+        <div class="mt-4 grid grid-cols-2 gap-2 text-xs">
+            <div class="flex items-center justify-between rounded-xl bg-emerald-50 px-3 py-2 text-emerald-700"><span>ارسال موفق</span><b id="legend-sent">{{ sent_contacts|fa_digits }}</b></div>
+            <div class="flex items-center justify-between rounded-xl bg-amber-50 px-3 py-2 text-amber-700"><span>در انتظار</span><b id="legend-pending">{{ pending_contacts|fa_digits }}</b></div>
+            <div class="flex items-center justify-between rounded-xl bg-rose-50 px-3 py-2 text-rose-700"><span>ناموفق</span><b id="legend-failed">{{ failed_contacts|fa_digits }}</b></div>
+            <div class="flex items-center justify-between rounded-xl bg-slate-100 px-3 py-2 text-slate-600"><span>نامعتبر</span><b id="legend-invalid">{{ invalid_contacts|fa_digits }}</b></div>
+        </div>
+    </div>
+</div>
+
+<!-- Bottom row -->
+<div class="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
+    <div class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm xl:col-span-2">
+        <div class="mb-4 flex items-center justify-between">
+            <div>
+                <h3 class="text-base font-bold text-slate-900">آخرین گزارش‌های ارسال</h3>
+                <p class="text-xs text-slate-500">۸ مورد اخیر</p>
+            </div>
+            <a href="{% url 'logs' %}" class="text-xs font-bold text-emerald-600 hover:text-emerald-700">مشاهده همه</a>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full min-w-[520px] text-right text-sm">
+                <thead>
+                    <tr class="border-b border-slate-100 text-xs text-slate-400">
+                        <th class="pb-3 font-medium">مخاطب</th>
+                        <th class="pb-3 font-medium">اکانت</th>
+                        <th class="pb-3 font-medium">وضعیت</th>
+                        <th class="pb-3 font-medium">زمان</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-50">
+                    {% for log in recent_logs %}
+                    <tr class="hover:bg-slate-50/70">
+                        <td class="py-3">
+                            <div class="font-medium text-slate-800">{{ log.contact.name }}</div>
+                            <div class="ltr text-right text-xs text-slate-400">{{ log.contact.phone_display }}</div>
+                        </td>
+                        <td class="py-3 text-xs text-slate-500">{{ log.account.name|default:"—" }}</td>
+                        <td class="py-3">
+                            {% if log.status == 'sent' %}
+                            <span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">ارسال موفق</span>
+                            {% elif log.status == 'invalid' %}
+                            <span class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-600">نامعتبر</span>
+                            {% else %}
+                            <span class="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-700">ناموفق</span>
+                            {% endif %}
+                        </td>
+                        <td class="py-3 text-xs text-slate-400">{{ log.timestamp|jalali }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="4" class="py-10 text-center text-sm text-slate-400">هنوز گزارشی ثبت نشده است.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="space-y-6">
+        <div class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+            <div class="mb-4 flex items-center justify-between">
+                <h3 class="text-base font-bold text-slate-900">سهمیه مصرف</h3>
+                <span class="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-500">لحظه‌ای</span>
+            </div>
+            <div class="space-y-4">
+                <div>
+                    <div class="mb-1.5 flex items-center justify-between text-xs">
+                        <span class="text-slate-500">ساعتی</span>
+                        <span class="font-bold text-slate-700"><span id="quota-hour-used">{{ sent_this_hour|fa_digits }}</span> از <span id="quota-hour-limit">{{ settings.max_messages_per_hour|fa_digits }}</span></span>
+                    </div>
+                    <div class="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                        <div id="quota-hour-bar" class="h-full rounded-full bg-gradient-to-l from-sky-400 to-indigo-500 transition-all duration-500" style="width: {{ hour_quota_percent }}%"></div>
+                    </div>
+                </div>
+                <div>
+                    <div class="mb-1.5 flex items-center justify-between text-xs">
+                        <span class="text-slate-500">روزانه</span>
+                        <span class="font-bold text-slate-700"><span id="quota-day-used">{{ sent_today|fa_digits }}</span> از <span id="quota-day-limit">{{ settings.max_messages_per_day|fa_digits }}</span></span>
+                    </div>
+                    <div class="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                        <div id="quota-day-bar" class="h-full rounded-full bg-gradient-to-l from-emerald-400 to-teal-600 transition-all duration-500" style="width: {{ day_quota_percent }}%"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+            <div class="mb-4 flex items-center justify-between">
+                <h3 class="text-base font-bold text-slate-900">تنظیمات ضدبلاک</h3>
+                <a href="{% url 'settings' %}" class="text-xs font-bold text-emerald-600 hover:text-emerald-700">ویرایش</a>
+            </div>
+            <dl class="space-y-3 text-sm">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                    <dt class="text-slate-500">تاخیر بین پیام‌ها</dt>
+                    <dd class="font-bold text-slate-800">{{ settings.min_delay|fa_digits }} تا {{ settings.max_delay|fa_digits }} ثانیه</dd>
+                </div>
+                <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                    <dt class="text-slate-500">استراحت بعد از هر دسته</dt>
+                    <dd class="font-bold text-slate-800">{{ settings.batch_size|fa_digits }} پیام</dd>
+                </div>
+                <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                    <dt class="text-slate-500">ساعات کاری</dt>
+                    <dd class="font-bold text-slate-800">{{ settings.working_hours_start|fa_digits }}:۰۰ تا {{ settings.working_hours_end|fa_digits }}:۰۰</dd>
+                </div>
+                <div class="flex items-center justify-between">
+                    <dt class="text-slate-500">قالب‌های فعال</dt>
+                    <dd class="font-bold text-slate-800">{{ templates_count|fa_digits }} قالب</dd>
+                </div>
+            </dl>
         </div>
     </div>
 </div>
@@ -65,55 +238,96 @@
 
 {% block extra_js %}
 <script>
-    const ctx = document.getElementById('progressChart').getContext('2d');
-    let chart = new Chart(ctx, {
+    const faDigits = (value) => String(value ?? '').replace(/[0-9]/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
+
+    const dailyChart = new Chart(document.getElementById('dailyChart'), {
         type: 'bar',
         data: {
             labels: [],
-            datasets: [{
-                label: 'ارسال‌های اخیر (۱: موفق، ۰: خطا)',
-                data: [],
-                backgroundColor: 'rgba(79, 70, 229, 0.5)',
-                borderColor: 'rgb(79, 70, 229)',
-                borderWidth: 1
-            }]
+            datasets: [
+                { label: 'موفق', data: [], backgroundColor: 'rgba(16, 185, 129, .75)', borderRadius: 8, maxBarThickness: 26 },
+                { label: 'ناموفق', data: [], backgroundColor: 'rgba(251, 113, 133, .75)', borderRadius: 8, maxBarThickness: 26 }
+            ]
         },
         options: {
             responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
             scales: {
-                y: {
-                    beginAtZero: true,
-                    max: 1
-                }
+                x: { grid: { display: false }, ticks: { color: '#94a3b8', font: { family: 'Vazirmatn' } } },
+                y: { beginAtZero: true, ticks: { precision: 0, color: '#94a3b8', font: { family: 'Vazirmatn' } }, grid: { color: 'rgba(148,163,184,.15)' } }
             }
         }
     });
 
+    const statusChart = new Chart(document.getElementById('statusChart'), {
+        type: 'doughnut',
+        data: {
+            labels: ['ارسال موفق', 'در انتظار', 'ناموفق', 'نامعتبر'],
+            datasets: [{
+                data: [{{ sent_contacts }}, {{ pending_contacts }}, {{ failed_contacts }}, {{ invalid_contacts }}],
+                backgroundColor: ['#10b981', '#f59e0b', '#fb7185', '#94a3b8'],
+                borderWidth: 0,
+                hoverOffset: 6
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '68%',
+            plugins: { legend: { display: false } }
+        }
+    });
+
+    function setActiveState(running) {
+        document.getElementById('start-btn').classList.toggle('hidden', running);
+        document.getElementById('stop-btn').classList.toggle('hidden', !running);
+    }
+
     function updateStats() {
         fetch("{% url 'get_stats' %}")
-            .then(response => response.json())
+            .then(r => r.json())
             .then(data => {
-                document.getElementById('stat-total').innerText = data.total;
-                document.getElementById('stat-sent').innerText = data.sent;
-                document.getElementById('stat-failed').innerText = data.failed;
-                document.getElementById('stat-pending').innerText = data.pending;
+                const map = {
+                    'stat-total': data.total,
+                    'stat-sent': data.sent,
+                    'stat-failed': data.failed,
+                    'stat-pending': data.pending,
+                    'stat-invalid': data.invalid,
+                    'legend-sent': data.sent,
+                    'legend-pending': data.pending,
+                    'legend-failed': data.failed,
+                    'legend-invalid': data.invalid,
+                    'progress-text': data.progress,
+                    'quota-hour-used': data.quota.hour_used,
+                    'quota-hour-limit': data.quota.hour_limit,
+                    'quota-day-used': data.quota.day_used,
+                    'quota-day-limit': data.quota.day_limit,
+                };
+                Object.entries(map).forEach(([id, value]) => {
+                    const el = document.getElementById(id);
+                    if (el) el.textContent = faDigits(value);
+                });
+                document.getElementById('progress-bar').style.width = data.progress + '%';
+                const hourPct = data.quota.hour_limit ? Math.min(100, Math.round(data.quota.hour_used * 100 / data.quota.hour_limit)) : 0;
+                const dayPct = data.quota.day_limit ? Math.min(100, Math.round(data.quota.day_used * 100 / data.quota.day_limit)) : 0;
+                document.getElementById('quota-hour-bar').style.width = hourPct + '%';
+                document.getElementById('quota-day-bar').style.width = dayPct + '%';
 
-                if (data.running) {
-                    document.getElementById('start-btn').classList.add('hidden');
-                    document.getElementById('stop-btn').classList.remove('hidden');
-                } else {
-                    document.getElementById('start-btn').classList.remove('hidden');
-                    document.getElementById('stop-btn').classList.add('hidden');
-                }
+                setActiveState(data.running);
 
-                // Update chart
-                chart.data.labels = data.logs.map(l => l.time);
-                chart.data.datasets[0].data = data.logs.map(l => l.status === 'sent' ? 1 : 0);
-                chart.update();
-            });
+                dailyChart.data.labels = data.daily.labels;
+                dailyChart.data.datasets[0].data = data.daily.sent;
+                dailyChart.data.datasets[1].data = data.daily.failed;
+                dailyChart.update();
+
+                const sc = data.status_counts;
+                statusChart.data.datasets[0].data = [sc.sent, sc.pending, sc.failed, sc.invalid];
+                statusChart.update();
+            })
+            .catch(() => {});
     }
 
     setInterval(updateStats, 5000);
-    updateStats();
 </script>
 {% endblock %}

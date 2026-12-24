@@ -2,8 +2,11 @@ __pycache__/
 *.py[cod]
 *$py.class
 db.sqlite3
+db.sqlite3-journal
 media/
 chrome_profiles/
+logs/
+staticfiles/
 .env
 .venv
 venv/

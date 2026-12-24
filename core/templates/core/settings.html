@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% load ui %}
+
+{% block title %}تنظیمات | واتساپ‌یار{% endblock %}
+{% block page_title %}تنظیمات سیستم{% endblock %}
+{% block page_subtitle %}پیکربندی تاخیرها، سهمیه ارسال، ساعات کاری و رفتار مرورگر{% endblock %}
+
+{% block content %}
+<form method="post" class="space-y-6">
+    {% csrf_token %}
+    {% if form.errors %}
+    <div class="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-700">
+        لطفاً خطاهای فرم را برطرف کنید:
+        <ul class="mt-2 list-inside list-disc space-y-1 text-xs">
+            {% for field in form %}{% for error in field.errors %}<li>{{ field.label }}: {{ error }}</li>{% endfor %}{% endfor %}
+            {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
+    <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
+        <!-- Anti-block -->
+        <div class="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
+            <div class="mb-5 flex items-center gap-3">
+                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z"/></svg>
+                </span>
+                <div>
+                    <h3 class="text-base font-bold text-slate-900">تاخیر و ضدبلاک</h3>
+                    <p class="text-xs text-slate-500">فاصله تصادفی بین پیام‌ها و استراحت دسته‌ای</p>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="mb-1.5 block text-xs font-medium text-slate-600">حداقل تاخیر (ثانیه)</label>
+                    {{ form.min_delay }}
+                </div>
+                <div>
+                    <label class="mb-1.5 block text-xs font-medium text-slate-600">حداکثر تاخیر (ثانیه)</label>
+                    {{ form.max_delay }}
+                </div>
+                <div>
+                    <label class="mb-1.5 block text-xs font-medium text-slate-600">اندازه هر دسته (پیام)</label>
+                    {{ form.batch_size }}
+                </div>
+                <div class="flex items-end">
+                    <p class="text-[11px] leading-5 text-slate-400">بعد از هر دسته، استراحت طولانی انجام می‌شود. مقدار صفر یعنی غیرفعال.</p>
+                </div>
+                <div>
+                    <label class="mb-1.5 block text-xs font-medium text-slate-600">حداقل استراحت طولانی (ثانیه)</label>
+                    {{ form.long_break_min }}
+                </div>
+                <div>
+                    <label class="mb-1.5 block text-xs font-medium text-slate-600">حداکثر استراحت طولانی (ثانیه)</label>
+                    {{ form.long_break_max }}
+                </div>
+            </div>
+        </div>
+
+        <!-- Quota & hours -->
+        <div class="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
+            <div class="mb-5 flex items-center gap-3">
+                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
+                </span>
+                <div>
+                    <h3 class="text-base font-bold text-slate-900">سهمیه و ساعات کاری</h3>
+                    <p class="text-xs text-slate-500">محدودیت نرخ ارسال و بازه مجاز فعالیت</p>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="mb-1.5 block text-xs font-medium text-slate-600">حداکثر پیام در ساعت</label>
+                    {{ form.max_messages_per_hour }}
+                </div>
+                <div>
+                    <label class="mb-1.5 block text-xs font-medium text-slate-600">حداکثر پیام در روز</label>
+                    {{ form.max_messages_per_day }}
+                </div>
+                <div>
+                    <label class="mb-1.5 block text-xs font-medium text-slate-600">ساعت شروع کار (۰ تا ۲۳)</label>
+                    {{ form.working_hours_start }}
+                </div>
+                <div>
+                    <label class="mb-1.5 block text-xs font-medium text-slate-600">ساعت پایان کار (۱ تا ۲۴)</label>
+                    {{ form.working_hours_end }}
+                </div>
+            </div>
+            <p class="mt-4 rounded-xl bg-slate-50 px-4 py-3 text-[11px] leading-5 text-slate-500">
+                خارج از این بازه، کمپین به‌صورت خودکار مکث می‌کند و پس از رسیدن به ساعت کاری ادامه می‌دهد. سهمیه‌ها بر اساس گزارش‌های ارسال موفق محاسبه می‌شوند.
+            </p>
+        </div>
+
+        <!-- Browser & typing -->
+        <div class="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
+            <div class="mb-5 flex items-center gap-3">
+                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17.25v1.007a3 3 0 0 1-.879 2.122L7.5 21h9l-.621-.621A3 3 0 0 1 15 18.257V17.25m6-12V15a2.25 2.25 0 0 1-2.25 2.25H5.25A2.25 2.25 0 0 1 3 15V5.25m18 0A2.25 2.25 0 0 0 18.75 3H5.25A2.25 2.25 0 0 0 3 5.25m18 0V12a2.25 2.25 0 0 1-2.25 2.25H5.25A2.25 2.25 0 0 1 3 12V5.25"/></svg>
+                </span>
+                <div>
+                    <h3 class="text-base font-bold text-slate-900">مرورگر و تایپ انسانی</h3>
+                    <p class="text-xs text-slate-500">رفتار Playwright و شبیه‌سازی تایپ کاربر واقعی</p>
+                </div>
+            </div>
+            <div class="space-y-4">
+                <label class="flex items-start gap-3 rounded-xl border border-slate-200 p-3.5">
+                    {{ form.headless }}
+                    <span>
+                        <span class="block text-sm font-medium text-slate-800">اجرای مرورگر در پس‌زمینه (Headless)</span>
+                        <span class="block text-[11px] leading-5 text-slate-400">در صورت غیرفعال بودن، پنجره مرورگر نمایش داده می‌شود (مناسب عیب‌یابی).</span>
+                    </span>
+                </label>
+                <label class="flex items-start gap-3 rounded-xl border border-slate-200 p-3.5">
+                    {{ form.simulate_typing }}
+                    <span>
+                        <span class="block text-sm font-medium text-slate-800">شبیه‌سازی تایپ انسانی</span>
+                        <span class="block text-[11px] leading-5 text-slate-400">تایپ کاراکتر به کاراکتر با تاخیر تصادفی برای طبیعی‌تر شدن رفتار.</span>
+                    </span>
+                </label>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="mb-1.5 block text-xs font-medium text-slate-600">حداقل تاخیر تایپ (میلی‌ثانیه)</label>
+                        {{ form.typing_delay_min }}
+                    </div>
+                    <div>
+                        <label class="mb-1.5 block text-xs font-medium text-slate-600">حداکثر تاخیر تایپ (میلی‌ثانیه)</label>
+                        {{ form.typing_delay_max }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Auto reply -->
+        <div class="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
+            <div class="mb-5 flex items-center gap-3">
+                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.625 12a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm3.75 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm3.75 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0ZM21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 0 1-2.555-.337A5.972 5.972 0 0 1 5.41 20.97a5.969 5.969 0 0 1-.474-.065 4.48 4.48 0 0 0 .978-2.025c.09-.457-.133-.901-.467-1.226C3.93 16.178 3 14.189 3 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25Z"/></svg>
+                </span>
+                <div>
+                    <h3 class="text-base font-bold text-slate-900">پاسخ خودکار</h3>
+                    <p class="text-xs text-slate-500">کنترل پاسخ‌گویی خودکار به پیام‌های ورودی</p>
+                </div>
+            </div>
+            <div class="space-y-4">
+                <label class="flex items-start gap-3 rounded-xl border border-slate-200 p-3.5">
+                    {{ form.auto_reply_enabled }}
+                    <span>
+                        <span class="block text-sm font-medium text-slate-800">پاسخ خودکار فعال باشد</span>
+                        <span class="block text-[11px] leading-5 text-slate-400">ربات پیام‌های نخوانده را بررسی و بر اساس قواعد تعریف‌شده پاسخ می‌دهد.</span>
+                    </span>
+                </label>
+                <div>
+                    <label class="mb-1.5 block text-xs font-medium text-slate-600">حداقل فاصله پاسخ به هر مخاطب (ثانیه)</label>
+                    {{ form.auto_reply_cooldown }}
+                    <p class="mt-1.5 text-[11px] text-slate-400">برای جلوگیری از پاسخ تکراری و حلقه‌ای به یک مخاطب.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="flex items-center justify-end gap-3">
+        <a href="{% url 'dashboard' %}" class="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-600 transition hover:bg-slate-50">انصراف</a>
+        <button type="submit" class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-2.5 text-sm font-bold text-white shadow-lg shadow-emerald-600/20 transition hover:bg-emerald-700">
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+            ذخیره تنظیمات
+        </button>
+    </div>
+</form>
+{% endblock %}
